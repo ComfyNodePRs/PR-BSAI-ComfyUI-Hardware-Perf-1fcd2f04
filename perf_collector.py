@@ -437,7 +437,7 @@ def decide_hardware(task_type="face_detect", prefer="balanced"):
 
     if not available:
         result["recommended"] = "GPU1"
-        result["reason"] = "无可用设备，回退 GPU1"
+        result["reason"] = "No device available, falling back to GPU1"
         return result
 
     # 根据偏好策略调整
@@ -446,7 +446,7 @@ def decide_hardware(task_type="face_detect", prefer="balanced"):
         for dev in available:
             if dev != "GPU1":
                 result["recommended"] = dev
-                result["reason"] = f"最大化卸载策略 → {dev}（GPU1 利用率 {gpu1_util}%）"
+                result["reason"] = f"Max offload policy -> {dev} (GPU1 util {gpu1_util}%)"
                 result["alternatives"] = [d for d in available if d != dev]
                 return result
 
@@ -458,14 +458,14 @@ def decide_hardware(task_type="face_detect", prefer="balanced"):
                 if dev != "GPU1":
                     result["recommended"] = dev
                     result["reason"] = (
-                        f"GPU1 繁忙（利用率 {gpu1_util}%，显存 {gpu1_free_mb}MB 可用）→ 卸载到 {dev}"
+                        f"GPU1 busy (util {gpu1_util}%, {gpu1_free_mb}MB free) -> offload to {dev}"
                     )
                     result["alternatives"] = [d for d in available if d != dev]
                     return result
 
     # performance 或 GPU1 不忙：用最快设备（列表第一个可用的）
     result["recommended"] = available[0]
-    result["reason"] = f"性能优先策略 → {available[0]}（GPU1 利用率 {gpu1_util}%）"
+    result["reason"] = f"Performance policy -> {available[0]} (GPU1 util {gpu1_util}%)"
     result["alternatives"] = available[1:]
     return result
 

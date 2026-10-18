@@ -160,19 +160,19 @@
         panel.id = "bsai-perf-panel";
         panel.innerHTML = `
           <div class="bsai-perf-header">
-            <span class="bsai-perf-title">BSAI多硬件协同</span>
+            <span class="bsai-perf-title">BSAI Multi-Hardware</span>
             <span class="bsai-perf-led" id="bsai-perf-led"></span>
-            <button class="bsai-perf-btn" id="bsai-perf-collapse" title="折叠/展开">—</button>
-            <button class="bsai-perf-btn" id="bsai-perf-close" title="关闭">×</button>
+            <button class="bsai-perf-btn" id="bsai-perf-collapse" title="Collapse/Expand">—</button>
+            <button class="bsai-perf-btn" id="bsai-perf-close" title="Close">×</button>
           </div>
           <div class="bsai-perf-body" id="bsai-perf-body"></div>
         `;
         const body = panel.querySelector("#bsai-perf-body");
         body.appendChild(buildGauge("gpu1", "RTX 5090 · GPU1", THEME.colors.gpu1, "%"));
-        body.appendChild(buildGauge("gpu0", "核显 XPU · GPU0", THEME.colors.gpu0, "%"));
-        body.appendChild(buildGauge("npu", "NPU · 检测", THEME.colors.npu, "%"));
+        body.appendChild(buildGauge("gpu0", "iGPU XPU · GPU0", THEME.colors.gpu0, "%"));
+        body.appendChild(buildGauge("npu", "NPU · Detect", THEME.colors.npu, "%"));
         body.appendChild(buildGauge("cpu", "CPU", THEME.colors.cpu, "%"));
-        body.appendChild(buildGauge("ram", "内存 RAM", THEME.colors.ram, "%"));
+        body.appendChild(buildGauge("ram", "RAM", THEME.colors.ram, "%"));
 
         // 底部状态条
         const footer = document.createElement("div");
@@ -404,15 +404,15 @@
             opMenu = document.createElement("div");
             opMenu.id = "bsai-perf-opmenu";
             opMenu.innerHTML = `
-              <div class="bsai-op-title">BSAI 仪表盘</div>
+              <div class="bsai-op-title">BSAI Dashboard</div>
               <div class="bsai-op-row" style="margin-bottom:8px">
-                <span style="font-size:11px;color:${THEME.sub}">布局</span>
+                <span style="font-size:11px;color:${THEME.sub}">Layout</span>
                 <span class="bsai-op-presets">
-                  <button data-layout="vertical" class="${layoutMode==='vertical'?'active':''}">竖版</button>
-                  <button data-layout="horizontal" class="${layoutMode==='horizontal'?'active':''}">横版</button>
+                  <button data-layout="vertical" class="${layoutMode==='vertical'?'active':''}">Vertical</button>
+                  <button data-layout="horizontal" class="${layoutMode==='horizontal'?'active':''}">Horizontal</button>
                 </span>
               </div>
-              <div class="bsai-op-title" style="margin-bottom:4px">面板透明度</div>
+              <div class="bsai-op-title" style="margin-bottom:4px">Panel opacity</div>
               <input id="bsai-op-range" type="range" min="0" max="100" step="5" value="${opacityVal}">
               <div class="bsai-op-row">
                 <span id="bsai-op-val">${opacityVal}%</span>
@@ -476,7 +476,7 @@
         const footer = document.getElementById("bsai-perf-footer");
         if (!data || data.error) {
             if (led) led.style.background = "#ff6060";
-            if (footer) footer.textContent = "数据获取失败";
+            if (footer) footer.textContent = "Failed to fetch data";
             return;
         }
         const g1 = data.gpu1 || {};
@@ -487,43 +487,43 @@
 
         setGaugeValue("gpu1", g1.util || 0,
             `${g1.util ?? 0}%`,
-            g1.ok ? `${(g1.mem_used_mb/1024).toFixed(1)}/${(g1.mem_total_mb/1024).toFixed(1)}GB · ${g1.temp_c}°C · ${g1.power_w}W` : "pynvml 不可用",
+            g1.ok ? `${(g1.mem_used_mb/1024).toFixed(1)}/${(g1.mem_total_mb/1024).toFixed(1)}GB · ${g1.temp_c}°C · ${g1.power_w}W` : "pynvml unavailable",
             g1.ok);
 
         setGaugeValue("gpu0", g0.util || 0,
             g0.online ? `${g0.util}%` : "N/A",
-            g0.online ? `核显 ${g0.intel_util ?? 0}% · VAE ${g0.worker_busy ?? 0}% · ${g0.vram_used_mb}MB` : "XPU worker 未启动",
+            g0.online ? `iGPU ${g0.intel_util ?? 0}% · VAE ${g0.worker_busy ?? 0}% · ${g0.vram_used_mb}MB` : "XPU worker not started",
             g0.online);
 
         setGaugeValue("npu", np.util || 0,
             np.online
-                ? (np.active_now ? `${np.util}% 活跃` : "空闲")
+                ? (np.active_now ? `${np.util}% active` : "Idle")
                 : "N/A",
             np.online
                 ? (np.total_calls > 0
-                    ? `${np.total_calls} 次 · ${np.latency_ms}ms`
-                    : `${np.models} 模型就绪`)
-                : "NPU 服务离线",
+                    ? `${np.total_calls} calls · ${np.latency_ms}ms`
+                    : `${np.models} models ready`)
+                : "NPU service offline",
             np.online);
 
         setGaugeValue("cpu", cp.util || 0,
             `${cp.util ?? 0}%`,
-            cp.ok ? `内存 ${cp.ram_pct}% · ${(cp.ram_used_mb/1024).toFixed(1)}GB` : "不可用",
+            cp.ok ? `RAM ${cp.ram_pct}% · ${(cp.ram_used_mb/1024).toFixed(1)}GB` : "N/A",
             cp.ok);
 
         setGaugeValue("ram", cp.ram_pct || 0,
             `${cp.ram_pct ?? 0}%`,
-            cp.ok ? `${(cp.ram_used_mb/1024).toFixed(1)}/${(cp.ram_total_mb/1024).toFixed(1)}GB` : "不可用",
+            cp.ok ? `${(cp.ram_used_mb/1024).toFixed(1)}/${(cp.ram_total_mb/1024).toFixed(1)}GB` : "N/A",
             cp.ok);
 
         if (led) led.style.background = "rgba(80,230,140,0.9)";
         if (footer) {
             const parts = [];
-            if (mn.ok) parts.push(`主进程显存 ${mn.pct}%`);
+            if (mn.ok) parts.push(`Main VRAM ${mn.pct}%`);
             if (g1.ok) parts.push(`5090 ${g1.util}%`);
-            if (np.online) parts.push(`NPU 在线`);
-            if (g0.online) parts.push(`XPU 在线`);
-            footer.textContent = parts.join("  ·  ") || "等待数据";
+            if (np.online) parts.push(`NPU online`);
+            if (g0.online) parts.push(`XPU online`);
+            footer.textContent = parts.join("  ·  ") || "Waiting for data";
         }
     }
 
