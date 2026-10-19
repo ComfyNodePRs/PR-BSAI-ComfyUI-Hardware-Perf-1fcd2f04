@@ -58,9 +58,9 @@ def _ensure_perf_route():
                     return web.json_response({"recommended": "GPU1", "error": str(e)})
             ps.routes.get("/bsai/hw/decide")(_decide_handler)
 
-        print("[BSAI-Perf] 硬件路由 API 已补注册")
+        print("[BSAI-Perf] Hardware routing API re-registered")
     except Exception as e:
-        print("[BSAI-Perf] 补注册失败:", e)
+        print("[BSAI-Perf] Re-registration failed:", e)
 
 
 class BSAIHardwarePerfMonitor:
@@ -82,7 +82,7 @@ class BSAIHardwarePerfMonitor:
         }
 
     RETURN_TYPES = ("STRING",)
-    RETURN_NAMES = ("报告 / report",)
+    RETURN_NAMES = ("report",)
     OUTPUT_NODE = True
     FUNCTION = "run"
     CATEGORY = "BSAI/Hardware Perf"
@@ -111,7 +111,7 @@ class BSAIHardwarePerfMonitor:
                          % (g0["vram_used_mb"], g0["vram_total_mb"],
                             g0["latency_ms"], g0["device_name"]))
         else:
-            lines.append("  Offline (start BSAI_H3VM_双卡模式.bat)")
+            lines.append("  Offline (start the dual-GPU mode launcher)")
         lines.append("")
         lines.append("Intel AI Boost NPU | Face detection (8191)")
         n = data["npu"]
