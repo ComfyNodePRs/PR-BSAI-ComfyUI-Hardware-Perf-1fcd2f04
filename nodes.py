@@ -15,6 +15,84 @@ import time
 from .perf_collector import collect_all
 
 
+def collect_accel():
+    """加速/低显存能力快照（对齐 ComfyUI 0.41 低显存优化：comfy_attention 扩展 + AMD gfx1151 加速）。
+
+    自包含、幂等、绝不抛错；任何单项探测失败都降级为 False/空，不影响主报告。
+    """
+    accel = {
+        "amd": {"detected": False, "arch": "", "rocm": "", "aotriton_flash": False},
+        "attention": {
+            "functions": [],
+            "sage_available": False,
+            "sage3_available": False,
+            "flash_available": False,
+            "comfy_kitchen_int8_available": False,
+        },
+        "enabled_pytorch_attention": False,
+    }
+    try:
+        import comfy.model_management as mm
+        accel["enabled_pytorch_attention"] = bool(getattr(mm, "ENABLE_PYTORCH_ATTENTION", False))
+        import torch
+        hip = getattr(getattr(torch, "version", None), "hip", None)
+        if hip:
+            accel["amd"]["detected"] = True
+            accel["amd"]["rocm"] = str(hip)
+            try:
+                props = torch.cuda.get_device_properties(0)
+                accel["amd"]["arch"] = str(getattr(props, "gcnArchName", "")).split(":")[0]
+            except Exception:
+                pass
+            try:
+                aotriton_supported = getattr(mm, "aotriton_supported", None)
+                if callable(aotriton_supported):
+                    accel["amd"]["aotriton_flash"] = bool(aotriton_supported())
+            except Exception:
+                pass
+        # attention 扩展可用性（低显存/加速关键）
+        from comfy.ldm.modules import attention as _attn
+        reg = getattr(_attn, "REGISTERED_ATTENTION_FUNCTIONS", None)
+        if isinstance(reg, dict):
+            accel["attention"]["functions"] = sorted(k for k in reg.keys() if not k.startswith("_"))
+        accel["attention"]["sage_available"] = bool(getattr(_attn, "SAGE_ATTENTION_IS_AVAILABLE", False))
+        accel["attention"]["sage3_available"] = bool(getattr(_attn, "SAGE_ATTENTION3_IS_AVAILABLE", False))
+        accel["attention"]["flash_available"] = bool(getattr(_attn, "FLASH_ATTENTION_IS_AVAILABLE", False))
+        accel["attention"]["comfy_kitchen_int8_available"] = bool(getattr(_attn, "COMFY_KITCHEN_INT8_ATTENTION_IS_AVAILABLE", False))
+        # comfy_attention 模块（官方低显存扩展：comfy_kitchen int8/sol 注意力）
+        try:
+            import comfy_kitchen  # noqa: F401
+            accel["comfy_kitchen_module"] = True
+        except Exception:
+            accel["comfy_kitchen_module"] = False
+    except Exception:
+        pass
+    return accel
+
+
+def _accel_report(a):
+    """把 accel 快照格式化为报告文本段。"""
+    lines = ["", "Accel / Low-VRAM (ComfyUI 0.41 alignment)"]
+    if a["amd"]["detected"]:
+        arch = a["amd"]["arch"] or "unknown"
+        flash = "flash-ok" if a["amd"]["aotriton_flash"] else "flash-n/a"
+        lines.append("  AMD ROCm | arch %s | %s | %s" % (arch, a["amd"]["rocm"], flash))
+        if arch.startswith("gfx1151"):
+            lines.append("  ✓ gfx1151 在官方 AOTriton 高效注意力支持列表内（ENABLE_PYTORCH_ATTENTION）")
+    else:
+        lines.append("  NVIDIA/Intel path (no ROCm detected)")
+    att = a["attention"]
+    funcs = ", ".join(att["functions"]) if att["functions"] else "(none registered)"
+    lines.append("  attention funcs: %s" % funcs)
+    lines.append("  sage=%s sage3=%s flash=%s kitchen_int8=%s  pytorch_attn=%s"
+                 % (att["sage_available"], att["sage3_available"],
+                    att["flash_available"], att["comfy_kitchen_int8_available"],
+                    a["enabled_pytorch_attention"]))
+    lines.append("  comfy_attention module: %s"
+                 % ("available (comfy_kitchen)" if a.get("comfy_kitchen_module") else "not installed"))
+    return "\n".join(lines)
+
+
 def _ensure_perf_route():
     """幂等补注册 /bsai/perf 和 /bsai/hw/decide 路由（模块加载时 instance 未就绪则节点运行时补上）。"""
     try:
@@ -128,6 +206,7 @@ class BSAIHardwarePerfMonitor:
         if m["ok"]:
             lines.append("Main process VRAM | %d%% (%d/%dMB)"
                          % (m["pct"], m["used_mb"], m["total_mb"]))
+        lines.append(_accel_report(collect_accel()))
         return ("\n".join(lines),)
 
 
